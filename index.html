@@ -149,10 +149,11 @@ html.game #app .ch{width:calc(var(--u)*228);padding-inline:calc(var(--u)*6)}
 .n{height:calc(var(--u)*39);border-radius:calc(var(--u)*12) calc(var(--u)*12) calc(var(--u)*4) calc(var(--u)*4);background:var(--c);color:#fff;font-weight:900;font-size:calc(var(--u)*23);letter-spacing:-.02em;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*3);position:relative;padding-top:calc(var(--u)*2)}
 .n span{paint-order:stroke;-webkit-text-stroke:calc(var(--u)*3.5) var(--ink)}
 .n i{display:flex;gap:calc(var(--u)*3)}.n u{width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--ink)}
-/* barré : trait de feutre noir, la couleur reste reconnaissable */
+/* barré : trait rouge pour une tuile déjà vue, noir pour le reste ; la couleur de la case reste reconnaissable */
 .n.x{background:color-mix(in srgb,var(--c) 38%,#fff)}
 .n.x span{-webkit-text-stroke:0;color:var(--ink);opacity:.5}.n.x i{opacity:.4}
 .n.x::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--u)*54);height:calc(var(--u)*4.500);margin:calc(var(--u)*-2) 0 0 calc(var(--u)*-27);border-radius:9px;background:var(--ink);transform:rotate(-34deg)}
+.n.v::after{background:#e3001f;box-shadow:0 0 0 calc(var(--u)*1.2) #fff}
 /* entouré */
 .n.o{background:#fff;box-shadow:inset 0 0 0 calc(var(--u)*3.500) var(--ink);border-radius:calc(var(--u)*16)}
 .n.o{padding-bottom:calc(var(--u)*4);font-size:calc(var(--u)*21)}.n.o span{-webkit-text-stroke:0;color:var(--ink)}.n.o u{background:var(--ink);box-shadow:none}
@@ -441,7 +442,7 @@ function oppHtml(i){
 }
 function render(){
   if(screen!=='game'||!V)return;
-  const me=V.players[V.me],done=V.phase==='done',my=V.turn===V.me&&!me.out&&!hold&&!done,last=V.log[V.log.length-1],N=note(),X=crossed();
+  const me=V.players[V.me],done=V.phase==='done',my=V.turn===V.me&&!me.out&&!hold&&!done,last=V.log[V.log.length-1],N=note(),X=crossed(),S=seen(V);
   checkReveal();
   if(!V.vis.includes(sel))sel=0;
   if(my&&V.phase==='hint'&&V.vis.length===1)sel=V.vis[0]; // une seule tuile : déjà choisie
@@ -458,7 +459,7 @@ function render(){
     app.innerHTML=`<div class="room"><div class="sheet"><div class="strip"><div class="side"><button class="btn ${my||hold?'main':''}" data-a="pane" data-v="table">${my?'À toi de jouer':'Voir la table'}</button>${ask?`<button class="btn line" ${ask}>J’ai mes 5 !</button>`:''}</div>
     ${rackHtml(V.me,true)}
     <div class="side tools" role="group" aria-label="Feutre"><button data-a="tool" data-v="1" aria-pressed="${tool===1}"><svg viewBox="0 0 24 24"><path d="M6 20 18 4"/></svg>Barrer</button><button data-a="tool" data-v="2" aria-pressed="${tool===2}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>Entourer</button></div></div>
-    <div class="grid" aria-label="Ta fiche">${[0,1,2,3,4].map(c=>ALL.filter(n=>col(n)===c).map(n=>{const x=X.has(n),m=N[n];return`<button class="n k${c} ${x?'x':m===1?'x m':m===2?'o':''}" data-a="note" data-v="${n}" ${x?'disabled':''} aria-label="${n} ${x||m===1?'barré':m===2?'entouré':''}"><span>${n}</span><i>${'<u></u>'.repeat(pts(n))}</i></button>`}).join('')).join('')}</div></div></div>`;
+    <div class="grid" aria-label="Ta fiche">${[0,1,2,3,4].map(c=>ALL.filter(n=>col(n)===c).map(n=>{const x=X.has(n),m=N[n];return`<button class="n k${c} ${x?(S.has(n)?'x v':'x'):m===1?'x m':m===2?'o':''}" data-a="note" data-v="${n}" ${x?'disabled':''} aria-label="${n} ${x||m===1?'barré':m===2?'entouré':''}"><span>${n}</span><i>${'<u></u>'.repeat(pts(n))}</i></button>`}).join('')).join('')}</div></div></div>`;
   }else app.innerHTML=`<div class="room table"><div class="felt"></div>
     ${V.players.map((p,i)=>i===V.me?'':oppHtml(i)).join('')}
     <button class="ico" style="left:calc(var(--u)*7)" data-a="rules" aria-label="Règles">?</button><button class="ico" style="right:calc(var(--u)*7)" data-a="menu" aria-label="Menu"><svg viewBox="0 0 20 16" stroke="#fff" stroke-width="2.500" stroke-linecap="round"><path d="M2 2h16M2 8h16M2 14h16"/></svg></button>
@@ -511,7 +512,7 @@ function rules(){dlg.className='';open(`<h2>Règles du jeu</h2>
   <p>60 tuiles, de 1 à 60, en 5 couleurs. Chacune porte 1, 2 ou 3 points. Tu en as une de chaque couleur, rangées de la plus petite à la plus grande, mais tu n’en vois que le dos.</p>
   <ul><li><b>Révéler.</b> Choisis une couleur : une tuile de la réserve est retournée et rejoint les tuiles visibles.</li>
   <li><b>Demander un indice</b> avec une des tuiles visibles, au choix :<br><b>Classer</b> : elle se glisse à sa place parmi tes 5 tuiles.<br><b>Comparer ses points</b> : tu la poses sur une de tes tuiles, et tu sais si elles ont le même nombre de points.</li>
-  <li><b>Noter.</b> Selon l’option choisie avant la partie, une partie des numéros se barre toute seule. Dans « Ma fiche », choisis « Barrer » ou « Entourer », puis touche les numéros. Une nouvelle touche efface.</li>
+  <li><b>Noter.</b> Selon l’option choisie avant la partie, une partie des numéros se barre toute seule. Dans « Ma fiche », choisis « Barrer » ou « Entourer », puis touche les numéros. Une nouvelle touche efface. Trait rouge : tuile déjà vue. Trait noir : numéro barré par toi ou exclu par tes indices.</li>
   <li><b>Annoncer.</b> Entoure un numéro par couleur, puis « J’ai mes 5 ! », même hors de ton tour. Juste : tu gagnes. Faux : tu es éliminé. Tu n’as qu’un essai.</li></ul>
   <p>Avant de lancer, tu peux enlever les 5 tuiles visibles du milieu : chaque indice se fait alors avec la tuile que tu viens de révéler. Si tous les autres se trompent, le dernier en jeu gagne. Touche un adversaire pour voir les indices qu’il a reçus.</p>${close}`)}
 function menu(){dlg.className='';open(`<h2>Menu</h2><p>Fiche : ${HELP[V.help][0].toLowerCase()}. Ce réglage se choisit avant la partie.</p>
