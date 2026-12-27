@@ -301,7 +301,7 @@ let midOn=load('mid',true);
 const midBox=()=>`<label class="tog"><input type="checkbox" id="mid" ${midOn?'checked':''}><span>5 tuiles visibles au milieu<small>${midTxt()}</small></span></label>`;
 const midTxt=()=>midOn?'Tu choisis parmi 6 tuiles à chaque tour.':'Tu joues la tuile que tu viens de révéler.';
 addEventListener('change',e=>{if(e.target.id!=='mid')return;midOn=e.target.checked;store('mid',midOn);e.target.parentNode.querySelector('small').textContent=midTxt()});
-let setup=load('setup',[{name:'Joueur 1',k:'h'},{name:'Zoé',k:'1'},{name:'Malo',k:'1'},{name:'Inès',k:'0'}]);
+let setup=load('setup',[{name:'Joueur 1',k:'h'},{name:'Zoé',k:'1'},{name:'Malo',k:'1'},{name:'Inès',k:'1'}]);
 // Le jeu en ligne utilise WebRTC, interdit dans l'aperçu Claude : l'option n'y est pas affichée.
 const canNet=self===top&&!self.claude&&'RTCPeerConnection'in self&&location.protocol.startsWith('http');
 
