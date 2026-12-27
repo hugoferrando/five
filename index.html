@@ -54,6 +54,9 @@ html.game #app .play .btn{min-height:calc(var(--u)*54);min-width:calc(var(--u)*1
 html.game #app .opt{line-height:1.15}html.game #app .cor.opt{width:calc(var(--u)*196);left:calc(var(--u)*8)}
 .opt small{display:block;font-weight:500;font-size:calc(var(--u)*13);margin-top:calc(var(--u)*1)}
 .k3{grid-template-columns:repeat(3,1fr)!important}.k3 small{display:block;font-weight:500;font-size:13px;margin-top:4px;line-height:1.2}
+.wide{grid-column:1/-1}#dlg .hi{background:var(--hi)}#dlg .two small{display:block;font-weight:500;font-size:14px}
+.slots{display:flex;justify-content:center;gap:10px}.slots span{width:50px;height:52px;border-radius:12px;background:var(--soft);font-size:32px;font-weight:900;display:grid;place-items:center;line-height:1;padding-top:4px}.slots .cur{box-shadow:inset 0 0 0 3px var(--bg)}
+.pad{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}.pad button{height:46px;border-radius:9px;background:var(--bg);color:#fff;font-weight:900;font-size:19px;padding-top:3px}
 .kinds{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.kinds button{min-height:52px;padding:6px;border-radius:12px;background:var(--soft);font-weight:700;line-height:1.1;padding:4px}.kinds [aria-pressed=true]{background:var(--bg);color:#fff}.kinds button:disabled{opacity:.35}
 .panel{background:#fff;color:var(--ink);border-radius:calc(var(--u)*18);padding:calc(var(--u)*10) calc(var(--u)*12);display:grid;gap:calc(var(--u)*7);align-content:center}
 .panel h2{font-size:calc(var(--u)*20)}
@@ -331,10 +334,23 @@ function optsDlg(){
   dlg.className='';
   open(`<h2>Options de la partie</h2><p><b>Barrer les numéros sur la fiche</b></p><div class="kinds k3">${HELP.map((h,i)=>`<button data-a="help" data-v="${i}" aria-pressed="${help===i}">${h[0]}<small>${h[1]}</small></button>`).join('')}</div>${midBox()}<p class="small">Une fois la partie lancée, ces choix ne changent plus. En ligne, ils valent pour tout le monde.</p><button class="btn main" data-a="close">OK</button>`);
 }
+let code='';
+const LET='ABCDEFGHJKLMNPQRSTUVWXYZ'; // sans I ni O, faciles à confondre
 function onlineDlg(){
-  dlg.className='';
-  open(`<h2>Chacun sur son téléphone</h2><input class="fld" id="netname" maxlength="12" placeholder="Ton prénom" aria-label="Ton prénom" value="${esc(load('name',''))}"><button class="btn main" data-a="host">Créer une partie</button><input class="fld code" id="code" style="grid-column:auto" maxlength="4" placeholder="CODE" aria-label="Code de la partie" autocomplete="off" value="${invite()}"><button class="btn soft" data-a="join">Rejoindre</button><button class="btn soft" style="grid-column:1/-1" data-a="close">Fermer</button>`);
+  const inv=invite();dlg.className='';
+  open(`<h2>Chacun sur son téléphone</h2><input class="fld" id="netname" maxlength="12" placeholder="Ton prénom" aria-label="Ton prénom" autocomplete="off" value="${esc(load('name',''))}">${inv?`<button class="btn main" data-a="join" data-v="${inv}">Rejoindre la partie ${inv}</button>`:''}
+  <button class="btn two ${inv?'soft':'hi'}" data-a="host">Créer une partie<small>tu envoies le lien ou le code</small></button><button class="btn two ${inv?'soft':'hi'}" data-a="code">Entrer un code<small>le code à 4 lettres d’un ami</small></button><button class="btn soft wide" data-a="close">Fermer</button>`);
 }
+function codeDlg(){
+  dlg.className='';
+  open(`<h2>Entre le code</h2><div class="slots" role="status" aria-label="Code saisi : ${code||'vide'}">${[0,1,2,3].map(i=>`<span class="${i===code.length?'cur':''}">${code[i]||''}</span>`).join('')}</div>
+  <div class="pad">${[...LET].map(l=>`<button data-a="let" data-v="${l}">${l}</button>`).join('')}</div>
+  <button class="btn soft" data-a="${code?'del':'online'}">${code?'Effacer':'Retour'}</button><button class="btn hi" data-a="join" data-v="${code}" ${code.length<4?'disabled':''}>Rejoindre</button>`);
+}
+addEventListener('keydown',e=>{
+  if(dlg.hidden||!dlg.querySelector('.pad')||e.ctrlKey||e.metaKey)return;const k=e.key.toUpperCase();
+  if(e.key==='Backspace')A.del();else if(k.length===1&&LET.includes(k))A.let(k);
+});
 addEventListener('input',e=>{const i=e.target.dataset?.i;if(i===undefined)return;setup[i].name=e.target.value;store('setup',setup)});
 
 /* ───────── Déroulement ───────── */
@@ -528,7 +544,7 @@ const nameOk=s=>String(s||'').trim().slice(0,12)||'Joueur';
 function stopNet(){clearTimeout(net.retry);const p=net.peer;net.peer=net.conn=null;p?.destroy()}
 async function host(code){
   try{await lib()}catch{return msg('Pas de connexion','Vérifie ton accès à Internet puis réessaie.')}
-  mode='host';net.code=code||Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*24|0]).join('');
+  mode='host';net.code=code||Array.from({length:4},()=>LET[Math.random()*24|0]).join('');
   const peer=net.peer=new Peer(PRE+net.code,self.PEER_OPT);
   peer.on('connection',c=>{
     c.on('data',m=>{
@@ -556,13 +572,13 @@ function broadcast(){
 }
 function lobby(names){
   screen='lobby';stopReveal();closeDlg();const h=mode==='host',L=h?net.seats.map(s=>s.name):names||[];
-  app.innerHTML=`<div class="felt"></div><div class="room"><div class="lob"><div class="panel"><p>Code de la partie</p><p class="big">${esc(net.code)}</p>${h?'<button class="btn main" data-a="share">Envoyer le lien</button>':`<p>${esc(net.opt||'')}</p><p>L’hôte lancera la partie quand tout le monde sera là.</p>`}<button class="btn soft" data-a="quit">Quitter</button></div>
+  app.innerHTML=`<div class="felt"></div><div class="room"><div class="lob"><div class="panel"><p>${h?'Tes amis ouvrent le lien, ou touchent « En ligne » puis « Entrer un code » :':'Code de la partie'}</p><p class="big">${esc(net.code)}</p>${h?'<button class="btn main" data-a="share">Envoyer le lien</button>':`<p>${esc(net.opt||'')}</p><p>L’hôte lancera la partie quand tout le monde sera là.</p>`}<button class="btn soft" data-a="quit">Quitter</button></div>
   <div class="panel"><h2>${L.length} joueur${L.length>1?'s':''} sur 4</h2><div>${L.map((n,i)=>`<div class="ply"><i class="av">${esc(n[0])}</i><span>${esc(n)}</span>${h&&net.seats[i].bot?`<button class="btn soft" data-a="delbot" data-v="${i}">Retirer</button>`:''}</div>`).join('')}</div>
   ${h?`${optBtn('soft opt')}<div class="row">${L.length<4?'<button class="btn soft" data-a="addbot">Ajouter un robot</button>':''}<button class="btn main" data-a="netstart" ${L.length<2?'disabled':''}>Lancer</button></div>`:''}</div></div></div>`;
 }
 async function join(code){
   try{await lib()}catch{return msg('Pas de connexion','Vérifie ton accès à Internet puis réessaie.')}
-  mode='client';net.code=code;const name=nameOk($('#netname')?.value);let got=false;
+  mode='client';net.code=code;const name=nameOk(load('name',''));let got=false;
   const peer=net.peer=new Peer(self.PEER_OPT);
   const again=()=>{if(net.peer!==peer||!got)return;clearTimeout(net.retry);net.retry=setTimeout(()=>{if(net.peer!==peer||net.conn?.open)return;if(peer.disconnected&&!peer.destroyed)peer.reconnect();dial();again()},2500)};
   const dial=()=>{const c=peer.connect(PRE+code,{reliable:true});if(!c)return;net.conn=c;
@@ -585,6 +601,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||!net.peer)
 
 /* ───────── Actions ───────── */
 const seatsFrom=s=>s.map((x,i)=>({...x,name:seatName(i)})).filter(x=>x.k!=='0').map(x=>({name:nameOk(x.name),bot:x.k==='h'?0:+x.k}));
+const keepName=()=>{const n=$('#netname');if(n)store('name',n.value.trim())};
 const A={
   skip:endReveal,
   seat(v){seatDlg(+v)},online:onlineDlg,
@@ -615,7 +632,10 @@ const A={
   quit(){stopNet();if(mode==='client')V=null;home()},
   tobot(v){const p=G.players[v];p.bot=2;p.off=false;p.name=p.name.slice(0,8)+' bot';closeDlg();sync()},
   host(){const n=nameOk($('#netname').value);store('name',n);net.seats=[{id:myId,name:n,bot:0}];mode='host';host().then(()=>mode==='host'&&net.peer&&lobby())},
-  join(){const c=$('#code').value.trim().toUpperCase();store('name',nameOk($('#netname').value));if(!/^[A-Z]{4}$/.test(c))return msg('Code incomplet','Le code compte 4 lettres.');join(c)},
+  join(v){keepName();if(/^[A-Z]{4}$/.test(v))join(v)},
+  code(){keepName();code='';codeDlg()},
+  let(l){if(code.length<4)code+=l;codeDlg()},
+  del(){code=code.slice(0,-1);codeDlg()},
   addbot(){if(net.seats.length<4){const used=net.seats.map(s=>s.name);net.seats.push({id:rid(),name:['Zoé','Malo','Inès','Tom'].find(n=>!used.includes(n)),bot:2});lobby();broadcast()}},
   delbot(v){net.seats.splice(+v,1);lobby();broadcast()},
   netstart(){begin(net.seats.map(s=>({id:s.id,name:s.name,bot:s.bot})))},
