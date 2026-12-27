@@ -311,7 +311,7 @@ const tile=(n,cls='')=>n>0?`<span class="t k${col(n)} ${cls}"><b>${n}</b>${dots(
 const mark=ok=>`<svg viewBox="0 0 12 12" role="img" aria-label="${ok?'oui':'non'}"><path d="${ok?'M2 7l3 3 5-8':'M2.500 2.500l7 7m0-7l-7 7'}"/></svg>`;
 
 /* ───────── Accueil ───────── */
-const KIND={h:'Humain',1:'Robot facile',2:'Robot moyen',3:'Robot fort',0:'Personne'},DEF=['Joueur 1','Zoé','Malo','Inès'];
+const KIND={h:'Humain',1:'Robot facile',2:'Robot moyen',3:'Robot fort',0:'Aucun'},DEF=['Joueur 1','Zoé','Malo','Inès'];
 const invite=()=>/^#[A-Z]{4}$/.test(location.hash)?location.hash.slice(1):'';
 const seatName=i=>setup[i].name.trim()||DEF[i];
 function home(){
