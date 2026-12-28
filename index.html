@@ -66,6 +66,9 @@ html.game #app .opt{line-height:1.15}html.game #app .cor.opt{width:calc(var(--u)
 .row{display:flex;gap:calc(var(--u)*8);align-items:center}.row>.btn{flex:1!important}.row>.code{flex:1;width:0}
 .lob{position:absolute;inset:calc(var(--u)*14);display:grid;grid-template-columns:1fr 1.25fr;gap:calc(var(--u)*14)}
 .ply{display:flex;align-items:center;gap:calc(var(--u)*9);min-height:calc(var(--u)*38);font-weight:700;font-size:calc(var(--u)*17)}.ply span{flex:1}
+.plys{display:grid;gap:calc(var(--u)*4)}.ply.add{width:100%;text-align:left;background:var(--soft);border-radius:calc(var(--u)*19);padding-right:calc(var(--u)*12)}.ply.add .av{margin-left:calc(var(--u)*7)}.ply.free{opacity:.5}
+.ply>.av{margin-left:calc(var(--u)*7)}.ply span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ply .del{padding:0!important;min-width:calc(var(--u)*44);display:grid;place-items:center}.del svg{width:calc(var(--u)*14);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .ply .btn{width:auto!important;min-height:calc(var(--u)*36)!important}
 .big{font-size:calc(var(--u)*54);font-weight:900;letter-spacing:.12em;text-align:center;line-height:1.1}
 .small{font-size:14px}
@@ -552,7 +555,8 @@ async function host(code){
       if(!m||typeof m!=='object')return;
       if(m.t==='hi'){
         const id=String(m.id).slice(0,40);let s=net.seats.find(s=>s.id===id);
-        if(!s){if(screen==='game'||net.seats.length>3){c.send({t:'full'});return}s={id,name:nameOk(m.name),bot:0};net.seats.push(s)}
+        if(!s){const b=net.seats.map(x=>!!x.bot).lastIndexOf(true);if(screen!=='game'&&net.seats.length>3&&b>0)net.seats.splice(b,1); // un ami prend la place d'un robot
+          if(screen==='game'||net.seats.length>3){c.send({t:'full'});return}s={id,name:nameOk(m.name),bot:0};net.seats.push(s)}
         s.conn=c;c.seat=s;online(s,true);
       }else if(m.t==='act'&&c.seat&&screen==='game'){const p=G.players.findIndex(q=>q.id===c.seat.id&&!q.bot);if(p>0)doAct(p,m.a)}
     });
@@ -574,8 +578,10 @@ function broadcast(){
 function lobby(names){
   screen='lobby';stopReveal();closeDlg();const h=mode==='host',L=h?net.seats.map(s=>s.name):names||[];
   app.innerHTML=`<div class="felt"></div><div class="room"><div class="lob"><div class="panel"><p>${h?'Tes amis ouvrent le lien, ou touchent « En ligne » puis « Entrer un code » :':'Code de la partie'}</p><p class="big">${esc(net.code)}</p>${h?'<button class="btn main" data-a="share">Envoyer le lien</button>':`<p>${esc(net.opt||'')}</p><p>L’hôte lancera la partie quand tout le monde sera là.</p>`}<button class="btn soft" data-a="quit">Quitter</button></div>
-  <div class="panel"><h2>${L.length} joueur${L.length>1?'s':''} sur 4</h2><div>${L.map((n,i)=>`<div class="ply"><i class="av">${esc(n[0])}</i><span>${esc(n)}</span>${h&&net.seats[i].bot?`<button class="btn soft" data-a="delbot" data-v="${i}">Retirer</button>`:''}</div>`).join('')}</div>
-  ${h?`${optBtn('soft opt')}<div class="row">${L.length<4?'<button class="btn soft" data-a="addbot">Ajouter un robot</button>':''}<button class="btn main" data-a="netstart" ${L.length<2?'disabled':''}>Lancer</button></div>`:''}</div></div></div>`;
+  <div class="panel"><h2>${L.length} joueur${L.length>1?'s':''} sur 4</h2><div class="plys">${[0,1,2,3].map(i=>{const n=L[i],bot=h&&net.seats[i]?.bot;
+    return n?`<div class="ply"><i class="av">${esc(n[0])}</i><span>${esc(n)}</span>${bot?`<button class="btn soft" data-a="botlvl" data-v="${i}" aria-label="${KIND[bot]}, toucher pour changer de niveau">${KIND[bot]}</button><button class="btn soft del" data-a="delbot" data-v="${i}" aria-label="Retirer ${esc(n)}"><svg viewBox="0 0 12 12"><path d="M2 2l8 8m0-8l-8 8"/></svg></button>`:''}</div>`
+      :h?`<button class="ply add" data-a="addbot"><i class="av">+</i><span>Ajouter un robot</span></button>`:'<div class="ply free"><i class="av"></i><span>Place libre</span></div>'}).join('')}</div>
+  ${h?`${optBtn('soft opt')}<button class="btn main" data-a="netstart" ${L.length<2?'disabled':''}>${L.length<2?'Lancer la partie':'Jouer à '+L.length}</button>`:''}</div></div></div>`;
 }
 async function join(code){
   try{await lib()}catch{return msg('Pas de connexion','Vérifie ton accès à Internet puis réessaie.')}
@@ -637,7 +643,8 @@ const A={
   code(){keepName();code='';codeDlg()},
   let(l){if(code.length<4)code+=l;codeDlg()},
   del(){code=code.slice(0,-1);codeDlg()},
-  addbot(){if(net.seats.length<4){const used=net.seats.map(s=>s.name);net.seats.push({id:rid(),name:['Zoé','Malo','Inès','Tom'].find(n=>!used.includes(n)),bot:2});lobby();broadcast()}},
+  addbot(){if(net.seats.length<4){const used=net.seats.map(s=>s.name);net.seats.push({id:rid(),name:['Zoé','Malo','Inès','Tom'].find(n=>!used.includes(n)),bot:1});lobby();broadcast()}},
+  botlvl(v){const s=net.seats[v];s.bot=s.bot%3+1;lobby()},
   delbot(v){net.seats.splice(+v,1);lobby();broadcast()},
   netstart(){begin(net.seats.map(s=>({id:s.id,name:s.name,bot:s.bot})))},
   async share(){const url=location.href.split('#')[0]+'#'+net.code;try{if(navigator.share)await navigator.share({title:'Five !',text:'Rejoins ma partie de Five !, code '+net.code,url});else{await navigator.clipboard.writeText(url);$('[data-a=share]').textContent='Lien copié'}}catch{}},
