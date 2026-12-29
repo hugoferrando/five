@@ -303,7 +303,11 @@ let notes={},help=load('help',1);
 let midOn=load('mid',true);
 const midBox=()=>`<label class="tog"><input type="checkbox" id="mid" ${midOn?'checked':''}><span>5 tuiles visibles au milieu<small>${midTxt()}</small></span></label>`;
 const midTxt=()=>midOn?'Tu choisis parmi 6 tuiles à chaque tour.':'Tu joues la tuile que tu viens de révéler.';
-addEventListener('change',e=>{if(e.target.id!=='mid')return;midOn=e.target.checked;store('mid',midOn);e.target.parentNode.querySelector('small').textContent=midTxt()});
+addEventListener('change',e=>{if(e.target.id!=='mid')return;midOn=e.target.checked;store('mid',midOn);e.target.parentNode.querySelector('small').textContent=midTxt();tellOpts()});
+// En ligne, seul l'hôte règle la partie ; ses invités voient ses choix en direct.
+const HOST=new Set(['opts','help','netstart','addbot','botlvl','delbot','again','tobot']);
+const guest=()=>mode==='client'&&screen!=='home',hostLobby=()=>mode==='host'&&screen==='lobby';
+const tellOpts=()=>{if(hostLobby())broadcast()};
 let setup=load('setup',[{name:'Joueur 1',k:'h'},{name:'Zoé',k:'1'},{name:'Malo',k:'1'},{name:'Inès',k:'1'}]);
 // Le jeu en ligne utilise WebRTC, interdit dans l'aperçu Claude : l'option n'y est pas affichée.
 const canNet=self===top&&!self.claude&&'RTCPeerConnection'in self&&location.protocol.startsWith('http');
@@ -336,7 +340,7 @@ const HELP=[['Tout à la main','Aucun numéro ne se barre tout seul.'],['Numéro
 const optBtn=c=>`<button class="btn ${c}" data-a="opts">Options<small>Fiche : ${HELP[help][0].toLowerCase()}<br>${midOn?'5 tuiles au milieu':'milieu vide'}</small></button>`;
 function optsDlg(){
   dlg.className='';
-  open(`<h2>Options de la partie</h2><p><b>Barrer les numéros sur la fiche</b></p><div class="kinds k3">${HELP.map((h,i)=>`<button data-a="help" data-v="${i}" aria-pressed="${help===i}">${h[0]}<small>${h[1]}</small></button>`).join('')}</div>${midBox()}<p class="small">Une fois la partie lancée, ces choix ne changent plus. En ligne, ils valent pour tout le monde.</p><button class="btn main" data-a="close">OK</button>`);
+  open(`<h2>Options de la partie</h2><p><b>Barrer les numéros sur la fiche</b></p><div class="kinds k3">${HELP.map((h,i)=>`<button data-a="help" data-v="${i}" aria-pressed="${help===i}">${h[0]}<small>${h[1]}</small></button>`).join('')}</div>${midBox()}<p class="small">Une fois la partie lancée, ces choix ne changent plus. ${hostLobby()?'Toi seul peux les régler, tes invités les voient.':'En ligne, c’est celui qui crée la partie qui les choisit.'}</p><button class="btn main" data-a="close">OK</button>`);
 }
 let code='';
 const LET='ABCDEFGHJKLMNPQRSTUVWXYZ'; // sans I ni O, faciles à confondre
@@ -569,7 +573,7 @@ async function host(code){
     else if(screen==='lobby'&&!peer.open)msg('Connexion impossible','Le service de mise en relation ne répond pas. Réessaie dans un instant.');
   });
 }
-function online(s,on){if(screen==='game'){const p=G.players.find(q=>q.id===s.id);if(p)p.off=!on;V=view(G,0);render()}else lobby();broadcast()}
+function online(s,on){if(screen==='game'){const p=G.players.find(q=>q.id===s.id);if(p)p.off=!on;V=view(G,0);render()}else{const o=!dlg.hidden&&dlg.querySelector('.k3');lobby();if(o)optsDlg()}broadcast()}
 function broadcast(){
   for(const s of net.seats){if(!s.conn?.open)continue;
     const p=screen==='game'?G.players.findIndex(q=>q.id===s.id):-1;
@@ -577,7 +581,7 @@ function broadcast(){
 }
 function lobby(names){
   screen='lobby';stopReveal();closeDlg();const h=mode==='host',L=h?net.seats.map(s=>s.name):names||[];
-  app.innerHTML=`<div class="felt"></div><div class="room"><div class="lob"><div class="panel"><p>${h?'Tes amis ouvrent le lien, ou touchent « En ligne » puis « Entrer un code » :':'Code de la partie'}</p><p class="big">${esc(net.code)}</p>${h?'<button class="btn main" data-a="share">Envoyer le lien</button>':`<p>${esc(net.opt||'')}</p><p>L’hôte lancera la partie quand tout le monde sera là.</p>`}<button class="btn soft" data-a="quit">Quitter</button></div>
+  app.innerHTML=`<div class="felt"></div><div class="room"><div class="lob"><div class="panel"><p>${h?'Tes amis ouvrent le lien, ou touchent « En ligne » puis « Entrer un code » :':'Code de la partie'}</p><p class="big">${esc(net.code)}</p>${h?'<button class="btn main" data-a="share">Envoyer le lien</button>':`<p><b>Options choisies par ${esc(L[0]||'l’hôte')}</b><br>${esc(net.opt||'')}</p><p>${esc(L[0]||'L’hôte')} lancera la partie quand tout le monde sera là.</p>`}<button class="btn soft" data-a="quit">Quitter</button></div>
   <div class="panel"><h2>${L.length} joueur${L.length>1?'s':''} sur 4</h2><div class="plys">${[0,1,2,3].map(i=>{const n=L[i],bot=h&&net.seats[i]?.bot;
     return n?`<div class="ply"><i class="av">${esc(n[0])}</i><span>${esc(n)}</span>${bot?`<button class="btn soft" data-a="botlvl" data-v="${i}" aria-label="${KIND[bot]}, toucher pour changer de niveau">${KIND[bot]}</button><button class="btn soft del" data-a="delbot" data-v="${i}" aria-label="Retirer ${esc(n)}"><svg viewBox="0 0 12 12"><path d="M2 2l8 8m0-8l-8 8"/></svg></button>`:''}</div>`
       :h?`<button class="ply add" data-a="addbot"><i class="av">+</i><span>Ajouter un robot</span></button>`:'<div class="ply free"><i class="av"></i><span>Place libre</span></div>'}).join('')}</div>
@@ -619,7 +623,7 @@ const A={
     if(mode==='host'){if(!canNet)return home();net.seats=G.players.map(p=>({id:p.id,name:p.name,bot:p.bot}));host(s.code)}sync()},
   rules,menu,ask,close(){closeDlg();if(screen==='home')home();else if(screen==='lobby'&&mode==='host'){lobby();broadcast()}},
   opts:optsDlg,
-  help(v){help=+v;store('help',help);optsDlg()},
+  help(v){help=+v;store('help',help);optsDlg();tellOpts()},
   uncover(){viewer=cover;cover=-1;sel=0;cmpOn=false;tool=1;pane='table';closeDlg();sync();},
   endturn(){hold=false;sync()},
   reveal(v){act({t:'reveal',c:+v})},
@@ -638,7 +642,7 @@ const A={
   again(){closeDlg();if(mode==='host'){net.seats=net.seats.filter(s=>s.bot||s.id===myId||s.conn);G=null;V=null;lobby();broadcast()}else begin(G.players.map(p=>({name:p.name,bot:p.bot})))},
   quit(){stopNet();if(mode==='client')V=null;home()},
   tobot(v){const p=G.players[v];p.bot=2;p.off=false;p.name=p.name.slice(0,8)+' bot';closeDlg();sync()},
-  host(){const n=nameOk($('#netname').value);store('name',n);net.seats=[{id:myId,name:n,bot:0}];mode='host';host().then(()=>mode==='host'&&net.peer&&lobby())},
+  host(){const n=nameOk($('#netname').value);store('name',n);net.seats=[{id:myId,name:n,bot:0}];mode='host';host().then(()=>{if(mode==='host'&&net.peer){lobby();optsDlg()}})},
   join(v){keepName();if(/^[A-Z]{4}$/.test(v))join(v)},
   code(){keepName();code='';codeDlg()},
   let(l){if(code.length<4)code+=l;codeDlg()},
@@ -649,7 +653,7 @@ const A={
   netstart(){begin(net.seats.map(s=>({id:s.id,name:s.name,bot:s.bot})))},
   async share(){const url=location.href.split('#')[0]+'#'+net.code;try{if(navigator.share)await navigator.share({title:'Five !',text:'Rejoins ma partie de Five !, code '+net.code,url});else{await navigator.clipboard.writeText(url);$('[data-a=share]').textContent='Lien copié'}}catch{}},
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset.v)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&!(guest()&&HOST.has(b.dataset.a)))A[b.dataset.a]?.(b.dataset.v)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden&&cover<0)closeDlg()});
 home();
 if(canNet&&invite())onlineDlg();
