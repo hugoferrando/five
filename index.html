@@ -54,6 +54,7 @@ html.game #app .play .btn{min-height:calc(var(--u)*54);min-width:calc(var(--u)*1
 html.game #app .opt{line-height:1.15}html.game #app .cor.opt{width:calc(var(--u)*196);left:calc(var(--u)*8)}
 .opt small{display:block;font-weight:500;font-size:calc(var(--u)*13);margin-top:calc(var(--u)*1)}
 .k3{grid-template-columns:repeat(3,1fr)!important}.k3 small{display:block;font-weight:500;font-size:13px;margin-top:4px;line-height:1.2}
+.gc{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:14px;padding:8px 8px 8px 14px;font-weight:700}.gc span{flex:1;line-height:1.15}.gc b{font-size:32px;font-weight:900;letter-spacing:.12em;line-height:1;padding-top:5px}html.game #dlg .gc .btn{width:auto;flex:none}
 .wide{grid-column:1/-1}#dlg .hi{background:var(--hi)}#dlg .two small{display:block;font-weight:500;font-size:14px}
 .slots{display:flex;justify-content:center;gap:10px}.slots span{width:50px;height:52px;border-radius:12px;background:var(--soft);font-size:32px;font-weight:900;display:grid;place-items:center;line-height:1;padding-top:4px}.slots .cur{box-shadow:inset 0 0 0 3px var(--bg)}
 .pad{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}.pad button{height:46px;border-radius:9px;background:var(--bg);color:#fff;font-weight:900;font-size:19px;padding-top:3px}
@@ -469,7 +470,7 @@ function render(){
     <div class="grid" aria-label="Ta fiche">${[0,1,2,3,4].map(c=>ALL.filter(n=>col(n)===c).map(n=>{const x=X.has(n),m=N[n];return`<button class="n k${c} ${x?(S.has(n)?'x v':'x'):m===1?'x m':m===2?'o':''}" data-a="note" data-v="${n}" ${x?'disabled':''} aria-label="${n} ${x||m===1?'barré':m===2?'entouré':''}"><span>${n}</span><i>${'<u></u>'.repeat(pts(n))}</i></button>`}).join('')).join('')}</div></div></div>`;
   }else app.innerHTML=`<div class="room table"><div class="felt"></div>
     ${V.players.map((p,i)=>i===V.me?'':oppHtml(i)).join('')}
-    <button class="ico" style="left:calc(var(--u)*7)" data-a="rules" aria-label="Règles">?</button><button class="ico" style="right:calc(var(--u)*7)" data-a="menu" aria-label="Menu"><svg viewBox="0 0 20 16" stroke="#fff" stroke-width="2.500" stroke-linecap="round"><path d="M2 2h16M2 8h16M2 14h16"/></svg></button>
+    <button class="ico" style="left:calc(var(--u)*7)" data-a="rules" aria-label="Règles">?</button><button class="ico" style="right:calc(var(--u)*7)" data-a="menu" aria-label="Options"><svg viewBox="0 0 20 16" stroke="#fff" stroke-width="2.500" stroke-linecap="round"><path d="M2 2h16M2 8h16M2 14h16"/></svg></button>
     <div class="mid"><div><h3>Réserve</h3><div class="tiles res">${V.res.map((k,c)=>`<button class="pick ${rev&&k?'go':''}" data-a="reveal" data-v="${c}" ${rev&&k?'':'disabled'} aria-label="Révéler une tuile ${NAMES[c]}, ${k} restantes">${tile(-c-1)}<em>${k}</em></button>`).join('')}</div></div>
     <div><h3>Visibles</h3><div class="tiles vis">${V.vis.map(n=>`<button class="pick ${sel===n?'sel':''}" data-a="sel" data-v="${n}" ${hint?'':'disabled'} aria-label="Tuile ${n}, ${pts(n)} point${pts(n)>1?'s':''}">${tile(n,last&&last.t==='reveal'&&last.n===n&&shown!==V.seq?'new':'')}</button>`).join('')||'<span>Aucune pour l’instant</span>'}</div></div></div>
     <div class="say" aria-live="polite">${status}</div>
@@ -522,9 +523,9 @@ function rules(){dlg.className='';open(`<h2>Règles du jeu</h2>
   <li><b>Noter.</b> Selon l’option choisie avant la partie, une partie des numéros se barre toute seule. Dans « Ma fiche », choisis « Barrer » ou « Entourer », puis touche les numéros. Une nouvelle touche efface. Trait rouge : tuile déjà vue. Trait noir : numéro barré par toi ou exclu par tes indices.</li>
   <li><b>Annoncer.</b> Entoure un numéro par couleur, puis « J’ai mes 5 ! », même hors de ton tour. Juste : tu gagnes. Faux : tu es éliminé. Tu n’as qu’un essai.</li></ul>
   <p>Avant de lancer, tu peux enlever les 5 tuiles visibles du milieu : chaque indice se fait alors avec la tuile que tu viens de révéler. Si tous les autres se trompent, le dernier en jeu gagne. Touche un adversaire pour voir les indices qu’il a reçus.</p>${close}`)}
-function menu(){dlg.className='';open(`<h2>Menu</h2><p>Fiche : ${HELP[V.help][0].toLowerCase()}. Ce réglage se choisit avant la partie.</p>
+function menu(){dlg.className='';open(`<h2>Options</h2>${mode!=='local'&&net.code?`<div class="gc"><span>Code de la partie</span><b>${esc(net.code)}</b><button class="btn hi" data-a="share">Envoyer le lien</button></div>`:''}<p>Fiche : ${HELP[V.help][0].toLowerCase()}. Ce réglage se choisit avant la partie.</p>
   ${mode==='host'&&screen==='game'?V.players.map((p,i)=>i&&!p.bot&&!p.out?`<button class="btn" style="background:var(--soft)" data-a="tobot" data-v="${i}">Remplacer ${esc(p.name)} par un robot</button>`:'').join(''):''}
-  <button class="btn" style="background:var(--soft)" data-a="wipe">Effacer ma fiche</button><button class="btn" style="background:var(--soft)" data-a="quit">Retour à l’accueil</button><button class="btn main" data-a="close">Continuer</button>`);}
+  <button class="btn" style="background:var(--soft)" data-a="wipe">Effacer ma fiche</button><button class="btn" style="background:var(--soft)" data-a="quit">Retour à l’accueil</button><button class="btn ${mode==='host'&&V.players.filter((p,i)=>i&&!p.bot&&!p.out).length%2?'hi':'main'}" data-a="close">Continuer</button>`);}
 function ask(){
   const N=note(),nums=V.players[V.me].rack.map(r=>ALL.find(n=>col(n)===col(r)&&N[n]===2&&!crossed().has(n))||0),ok=nums.every(Boolean),inc=nums.every((n,i)=>!i||n>nums[i-1]);
   dlg.className='';
@@ -550,6 +551,12 @@ const lib=()=>self.Peer?Promise.resolve():new Promise((ok,ko)=>{const s=document
 const msg=(t,b)=>{dlg.className='';open(`<h2>${t}</h2><p>${b}</p>${close}`)};
 const nameOk=s=>String(s||'').trim().slice(0,12)||'Joueur';
 function stopNet(){clearTimeout(net.retry);const p=net.peer;net.peer=net.conn=null;p?.destroy()}
+// Chaque invité fait signe toutes les 4 s ; sans nouvelle depuis 12 s, il est affiché hors ligne.
+const alive=s=>!!s?.conn?.open&&!(s.conn.hb&&Date.now()-s.conn.last>12000);
+setInterval(()=>{
+  if(mode==='client'){if(net.conn?.open)net.conn.send({t:'ping'})}
+  else if(mode==='host'&&screen==='game')for(const s of net.seats)if(s.conn&&!s.quiet&&!alive(s)){s.quiet=true;online(s,false)}
+},4000);
 async function host(code){
   try{await lib()}catch{return msg('Pas de connexion','Vérifie ton accès à Internet puis réessaie.')}
   mode='host';net.code=code||Array.from({length:4},()=>LET[Math.random()*24|0]).join('');
@@ -557,11 +564,19 @@ async function host(code){
   peer.on('connection',c=>{
     c.on('data',m=>{
       if(!m||typeof m!=='object')return;
+      c.last=Date.now();
+      if(m.t==='ping'){c.hb=true;if(c.seat?.quiet){c.seat.quiet=false;online(c.seat,true)}return}
       if(m.t==='hi'){
+        c.hb=!!m.hb;
         const id=String(m.id).slice(0,40);let s=net.seats.find(s=>s.id===id);
+        // Partie lancée : un joueur déconnecté peut revenir avec le code et le même prénom, même depuis un autre navigateur.
+        if(!s&&screen==='game'){
+          const nm=nameOk(m.name).toLowerCase(),q=G.players.findIndex((p,i)=>i>0&&!p.bot&&p.name.toLowerCase()===nm&&!alive(net.seats.find(x=>x.id===p.id)));
+          if(q>0){s=net.seats.find(x=>x.id===G.players[q].id);s.id=G.players[q].id=id;saveGame()}
+        }
         if(!s){const b=net.seats.map(x=>!!x.bot).lastIndexOf(true);if(screen!=='game'&&net.seats.length>3&&b>0)net.seats.splice(b,1); // un ami prend la place d'un robot
           if(screen==='game'||net.seats.length>3){c.send({t:'full'});return}s={id,name:nameOk(m.name),bot:0};net.seats.push(s)}
-        s.conn=c;c.seat=s;online(s,true);
+        s.conn=c;c.seat=s;s.quiet=false;online(s,true);
       }else if(m.t==='act'&&c.seat&&screen==='game'){const p=G.players.findIndex(q=>q.id===c.seat.id&&!q.bot);if(p>0)doAct(p,m.a)}
     });
     c.on('close',()=>{const s=c.seat;if(s&&s.conn===c){s.conn=null;if(screen==='lobby')net.seats=net.seats.filter(x=>x!==s);online(s,false)}});
@@ -593,11 +608,11 @@ async function join(code){
   const peer=net.peer=new Peer(self.PEER_OPT);
   const again=()=>{if(net.peer!==peer||!got)return;clearTimeout(net.retry);net.retry=setTimeout(()=>{if(net.peer!==peer||net.conn?.open)return;if(peer.disconnected&&!peer.destroyed)peer.reconnect();dial();again()},2500)};
   const dial=()=>{const c=peer.connect(PRE+code,{reliable:true});if(!c)return;net.conn=c;
-    c.on('open',()=>c.send({t:'hi',id:myId,name}));
+    c.on('open',()=>c.send({t:'hi',id:myId,name,hb:1}));
     c.on('close',()=>{if(net.conn===c)again()});
     c.on('data',m=>{
       if(net.conn!==c)return;got=true;
-      if(m.t==='full'){stopNet();home();msg('Partie complète','Cette partie a déjà commencé ou compte déjà 4 joueurs.')}
+      if(m.t==='full'){stopNet();home();msg('Partie complète','Cette partie a déjà commencé ou compte déjà 4 joueurs. Si tu y jouais, reviens avec le même prénom.')}
       else if(m.t==='lobby'){V=null;net.opt=String(m.opt||'').slice(0,90);lobby(m.names)}
       else if(m.t==='state'){
         if(!V||V.id!==m.v.id){const s=load('notes',null);notes=s?.id===m.v.id?s.notes:{};sel=0;shown=-1;stopReveal();revSeq=m.v.seq;closeDlg()}
@@ -620,7 +635,7 @@ const A={
   start(){mode='local';begin(seatsFrom(setup))},
   resume(){const s=load('save',null);if(!s)return home();G=s.G;notes=s.notes;mode=s.mode;viewer=s.viewer;shown=-1;revSeq=G.seq;hold=false;screen='game';
     if(mode==='local'&&G.players.filter(p=>!p.bot).length>1)viewer=-1;
-    if(mode==='host'){if(!canNet)return home();net.seats=G.players.map(p=>({id:p.id,name:p.name,bot:p.bot}));host(s.code)}sync()},
+    if(mode==='host'){if(!canNet)return home();net.seats=G.players.map(p=>({id:p.id,name:p.name,bot:p.bot}));net.code=s.code;host(s.code)}sync()},
   rules,menu,ask,close(){closeDlg();if(screen==='home')home();else if(screen==='lobby'&&mode==='host'){lobby();broadcast()}},
   opts:optsDlg,
   help(v){help=+v;store('help',help);optsDlg();tellOpts()},
